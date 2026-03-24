@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Thread {
+  id        String   @id @default(uuid())
+  domainId  String   @map("domain_id")
+  status    String   @default("active") // active, resolved, archived
+  
+  requests  Request[]
+  cases     Case[]
+  replies   Reply[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("threads")
+}
+
+model Request {
+  id               String   @id @default(uuid())
+  threadId         String   @map("thread_id")
+  thread           Thread   @relation(fields: [threadId], references: [id])
+  
+  direction        String   // external_inbound, internal_inbound
+  sourceChannel    String   @map("source_channel") // email, form, chat, api
+  rawInputType     String   @map("raw_input_type") // text, audio, image, pdf
+  
+  requesterName    String?  @map("requester_name")
+  requesterContact String?  @map("requester_contact")
+  organizationName String?  @map("organization_name")
+  subject          String?
+  
+  rawText          String?  @map("raw_text")
+  normalizedText   String?  @map("normalized_text")
+  
+  attachmentMetadata String? @map("attachment_metadata")
+  attachmentSummary  String? @map("attachment_summary")
+  
+  createdAt        DateTime @default(now()) @map("created_at")
+  
+  case             Case?
+
+  @@map("requests")
+}
+
+model Case {
+  id                    String   @id @default(uuid())
+  threadId              String   @map("thread_id")
+  thread                Thread   @relation(fields: [threadId], references: [id])
+  
+  requestId             String   @unique @map("request_id")
+  request               Request  @relation(fields: [requestId], references: [id])
+  
+  status                String   @default("open") // open, pending_human, in_progress, resolved
+  priority              String   @default("medium") // low, medium, high, urgent
+  category              String?
+  subcategory           String?
+  
+  confidenceScore       Float?   @map("confidence_score")
+  requiresHumanReview   Boolean  @default(false) @map("requires_human_review")
+  
+  assignedQueue         String?  @map("assigned_queue")
+  selectedPlaybook      String?  @map("selected_playbook")
+  shortSummary          String?  @map("short_summary")
+
+  slaDueAt              DateTime? @map("sla_due_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  tasks                 Task[]
+
+  @@map("cases")
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  caseId      String   @map("case_id")
+  case        Case     @relation(fields: [caseId], references: [id])
+  
+  status      String   @default("pending") // pending, in_progress, completed, failed
+  type        String   // api_call, manual_action, record_update
+  title       String
+  description String?  
+  assignedTo  String?  @map("assigned_to")
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("tasks")
+}
+
+model Reply {
+  id               String   @id @default(uuid())
+  threadId         String   @map("thread_id")
+  thread           Thread   @relation(fields: [threadId], references: [id])
+  
+  status           String   @default("draft") // draft, sent, failed
+  replyChannel     String   @map("reply_channel") // email, chat, sms
+  replyTarget      String   @map("reply_target") // customer_email, user_id
+  
+  content          String   
+  
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  sentAt           DateTime? @map("sent_at")
+
+  @@map("replies")
+}
